@@ -27,6 +27,39 @@ import (
 	"github.com/gravitational/teleport/lib/utils"
 )
 
+// OIDCClaimsToTraits converts OIDC-style claims into teleport-specific trait format.
+// Claims whose values are neither strings nor lists of strings (e.g. nested
+// objects) are skipped: traits can only hold flat string values.
+func OIDCClaimsToTraits(claims map[string]any) map[string][]string {
+	traits := make(map[string][]string)
+
+	for claimName, claimValue := range claims {
+		switch value := claimValue.(type) {
+		case string:
+			traits[claimName] = []string{value}
+		case []string:
+			traits[claimName] = value
+		case []any:
+			values := make([]string, 0, len(value))
+			for _, v := range value {
+				s, ok := v.(string)
+				if !ok {
+					// Mixed-type list: drop the whole claim rather than
+					// emitting a partially mapped trait.
+					values = nil
+					break
+				}
+				values = append(values, s)
+			}
+			if values != nil {
+				traits[claimName] = values
+			}
+		}
+	}
+
+	return traits
+}
+
 // GetRedirectURL gets a redirect URL for the given connector. If the connector
 // has a redirect URL which matches the host of the given Proxy address, then
 // that one will be returned. Otherwise, the first URL in the list will be returned.

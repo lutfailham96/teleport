@@ -816,6 +816,17 @@ func NewServer(cfg *InitConfig, opts ...ServerOption) (as *Server, err error) {
 	if as.clock == nil {
 		as.clock = clockwork.NewRealClock()
 	}
+	// Register the built-in OIDC implementation unless an alternative (e.g. the
+	// enterprise engine) was already installed through a ServerOption.
+	if as.oidcAuthService == nil {
+		oidcService, err := NewOIDCAuthService(&OIDCAuthServiceConfig{
+			Auth: as,
+		})
+		if err != nil {
+			return nil, trace.Wrap(err, "creating OIDC auth service")
+		}
+		as.SetOIDCService(oidcService)
+	}
 	as.githubOrgSSOCache, err = utils.NewFnCache(utils.FnCacheConfig{
 		TTL: githubCacheTimeout,
 	})
